@@ -1,0 +1,10 @@
+*.csv
+*.parquet
+data/
+*.env
+.aws/
+__pycache__/
+.venv/
+.ipynb_checkpoints/
+target/
+.DS_Store
