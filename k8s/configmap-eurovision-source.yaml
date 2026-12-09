@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eurovision-source
+  labels:
+    app: bigdata-project
+    layer: bronze
+data:
+  VOTES_URL: "https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2022/2022-05-17/eurovision-votes.csv"
+  RESULTS_URL: "https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2022/2022-05-17/eurovision.csv"
+  SOURCE_DATASET: "tidytuesday-2022-05-17"
+  SOURCE_LICENSE: "CC0-1.0"
