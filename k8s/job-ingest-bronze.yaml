@@ -1,0 +1,63 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ingest-bronze-eurovision
+  labels:
+    app: bigdata-project
+    layer: bronze
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: ingest
+          image: amazon/aws-cli:latest
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              INGEST_DATE=$(date -u +%F)
+              INGEST_TS=$(date -u +%FT%TZ)
+
+              ingest() {
+                name="$1"; url="$2"; file="$(basename "$url")"
+                key="bronze/eurovision_${name}/ingest_date=${INGEST_DATE}/${file}"
+
+                echo "== ${name} : téléchargement de ${url}"
+                curl -fsSL --retry 3 -o "/tmp/${file}" "$url"
+
+                md5=$(md5sum "/tmp/${file}" | cut -d' ' -f1)
+                rows=$(( $(wc -l < "/tmp/${file}") - 1 ))
+                echo "   ${file} : $(wc -c < "/tmp/${file}") octets, ${rows} lignes, md5 ${md5}"
+
+                aws s3 cp "/tmp/${file}" "s3://${LAB_BUCKET_NAME}/${key}" \
+                  --content-type text/csv \
+                  --metadata "source=${url},dataset=${SOURCE_DATASET},license=${SOURCE_LICENSE},md5=${md5},rows=${rows},ingest-ts=${INGEST_TS}"
+
+                etag=$(aws s3api head-object --bucket "$LAB_BUCKET_NAME" --key "$key" --query ETag --output text | tr -d '"')
+                if [ "$etag" != "$md5" ]; then
+                  echo "ERREUR : ETag ${etag} différent du md5 ${md5}"; exit 1
+                fi
+                echo "   OK : s3://${LAB_BUCKET_NAME}/${key} (ETag = md5)"
+              }
+
+              ingest votes   "$VOTES_URL"
+              ingest results "$RESULTS_URL"
+
+              aws s3 ls "s3://${LAB_BUCKET_NAME}/bronze/" --recursive
+          envFrom:
+            - configMapRef:
+                name: s3-config
+            - configMapRef:
+                name: eurovision-source
+            - secretRef:
+                name: s3-credentials
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
