@@ -8,3 +8,5 @@ __pycache__/
 .ipynb_checkpoints/
 target/
 .DS_Store
+k8s/trino/charts/
+k8s/trino/Chart.lock
